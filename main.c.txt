@@ -1,0 +1,142 @@
+#define TEMP_PIN 26
+#define TEMP_LED 2
+
+#define PRESSURE_PIN 34
+#define BUZZER 27
+
+#define VIB_PIN 25
+#define VIB_LED 4
+
+unsigned long tempHighStart = 0;
+int prevPressure = 0;
+int pressureRiseCount = 0;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(TEMP_PIN, INPUT);
+  pinMode(VIB_PIN, INPUT);
+
+  pinMode(TEMP_LED, OUTPUT);
+  pinMode(VIB_LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+}
+
+void loop() {
+
+  Serial.println("================================");
+
+  // -------- TEMPERATURE --------
+  int tempState = digitalRead(TEMP_PIN);
+  int tempScore = 100;
+  String tempStatus = "Normal";
+
+  if(tempState == LOW) {
+    digitalWrite(TEMP_LED, HIGH);
+
+    if(tempHighStart == 0)
+      tempHighStart = millis();
+
+    unsigned long duration = (millis() - tempHighStart) / 1000;
+
+    if(duration > 30) {
+      tempScore = 40;
+      tempStatus = "High (Severe)";
+    }
+    else if(duration > 15) {
+      tempScore = 60;
+      tempStatus = "High (Moderate)";
+    }
+    else {
+      tempScore = 80;
+      tempStatus = "High (Initial)";
+    }
+  }
+  else {
+    digitalWrite(TEMP_LED, LOW);
+    tempHighStart = 0;
+  }
+
+  // -------- PRESSURE --------
+  int pressureValue = analogRead(PRESSURE_PIN);
+  int pressureScore = 100;
+  String pressureStatus = "Normal";
+
+  if(pressureValue < 2000) {
+    pressureScore = 70;
+    pressureStatus = "Low";
+    digitalWrite(BUZZER, LOW);
+  }
+  else if(pressureValue <= 3500) {
+    pressureScore = 100;
+    pressureStatus = "Normal";
+    digitalWrite(BUZZER, LOW);
+  }
+  else if(pressureValue <= 4000) {
+    pressureScore = 60;
+    pressureStatus = "High";
+    digitalWrite(BUZZER, HIGH);
+  }
+  else {
+    pressureScore = 30;
+    pressureStatus = "Critical";
+    digitalWrite(BUZZER, HIGH);
+  }
+
+  if(pressureValue > prevPressure)
+    pressureRiseCount++;
+  else
+    pressureRiseCount = 0;
+
+  prevPressure = pressureValue;
+
+  // -------- VIBRATION --------
+  int vibValue = digitalRead(VIB_PIN);
+  int vibScore = 100;
+  String vibStatus = "Normal";
+
+  Serial.print("Vibration Digital Value: ");
+  Serial.println(vibValue);
+
+  if(vibValue == HIGH) {   // Adjust if needed
+    digitalWrite(VIB_LED, HIGH);
+    vibScore = 60;
+    vibStatus = "Abnormal Vibration";
+  }
+  else {
+    digitalWrite(VIB_LED, LOW);
+  }
+
+  // -------- HEALTH SCORE --------
+  float healthScore = (tempScore * 0.4) +
+                      (pressureScore * 0.4) +
+                      (vibScore * 0.2);
+
+  // -------- PREDICTIVE ANALYSIS --------
+  String prediction = "System Stable";
+
+  if(pressureRiseCount >= 3 || tempScore == 40 || healthScore < 50) {
+    prediction = "⚠ Potential Failure Risk Detected";
+  }
+
+  // -------- OUTPUT --------
+  Serial.print("Temperature Status: ");
+  Serial.println(tempStatus);
+
+  Serial.print("Pressure Value: ");
+  Serial.println(pressureValue);
+  Serial.print("Pressure Status: ");
+  Serial.println(pressureStatus);
+
+  Serial.print("Vibration Status: ");
+  Serial.println(vibStatus);
+
+  Serial.print("Pipeline Health Score: ");
+  Serial.print(healthScore);
+  Serial.println("%");
+
+  Serial.print("Predictive Analysis: ");
+  Serial.println(prediction);
+
+  delay(1000);
+}
